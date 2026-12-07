@@ -3,9 +3,12 @@
 > [!WARNING]
 > **Experimental Research Release:** Everything in this repository (architecture, checkpoints, and ComfyUI node) is experimental and under active R&D. Expect occasional edge cases across unusual resolutions, custom LoRAs, or untested MiniMax-H3 variants. Always verify outputs visually and audibly before using in production pipelines.
 
-**Learned Early-Chunk Prefetch Skipping (`Blocks 2..27` = 52% of MiniMax-H3) for MiniMax-H3 Video & MiniMax-H3 Image.**
+**Learned Early-Chunk Residual Cache (`Blocks 2..27` = 52% of MiniMax-H3) for MiniMax-H3 Video & MiniMax-H3 Image.**
 
-Inspired by [NeDO (Neural Deformable Optimizer)](https://github.com/zhojyu/nedo), `ComfyUI-MiniMaxH3-NeDO` replaces the first 26 deep transformer blocks (`Blocks 2..27`) on selected denoising steps with a `~21 MB` learned spacetime/spatial residual optimizer — removing skipped blocks directly from ComfyUI's `make_prefetch_queue()` to eliminate **both ~10 GB/step of PCIe CPU→GPU weight streaming and 100% of their Attention + MLP compute**.
+> [!NOTE]
+> **Technical clarification on naming:** While initially inspired by neural-operator / [NeDO](https://github.com/zhojyu/nedo) concepts, this project is **not** a port of NeDO's teacher-free, closed-loop energy-gradient optimizer. Technically, it is a **supervised, knowledge-distilled spatiotemporal residual cache predictor** (`~10.5M` params trained with MSE + cosine loss against cached H3 `Blocks 2..27` outputs) that enables aggressive early-block skipping while preserving visual and audio fidelity.
+
+`ComfyUI-MiniMaxH3-NeDO` replaces the first 26 deep transformer blocks (`Blocks 2..27`) on selected denoising steps with a `~21 MB` learned spacetime/spatial residual predictor — removing skipped blocks directly from ComfyUI's `make_prefetch_queue()` to eliminate **both ~10 GB/step of PCIe CPU→GPU weight streaming and 100% of their Attention + MLP compute**.
 
 One drop-in ComfyUI node automatically detects **MiniMax-H3 Video** (`MiniMaxH3Model`) vs **MiniMax-H3 Image** (`MiniMaxH3ImageModel`) and loads the matching checkpoint.
 
