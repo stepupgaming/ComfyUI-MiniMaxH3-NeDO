@@ -475,7 +475,7 @@ class MiniMaxH3NeDOChunkSkip:
                             with torch.no_grad():
                                 dh_out = nedo_net(h_cur_in, h_prev, dh_p, si, sigma_cur, sigma_prev, va, vb, grid, aa=aa, ab=ab)
                             h = h + dh_out
-                            cache_dev = "cpu" if low_vram_cache else device
+                            cache_dev = "cpu" if (low_vram_cache or h_cur_in.numel() > 25_000_000) else device
                             state["h_in_prev"] = h_cur_in.to(device=cache_dev, dtype=torch.bfloat16)
                             state["dh_prev"] = dh_out.to(device=cache_dev, dtype=torch.bfloat16)
                         else:
@@ -511,7 +511,7 @@ class MiniMaxH3NeDOChunkSkip:
                         h = block(h, t_emb, mod_segments, rope_freqs, transformer_options=transformer_options)
 
                     if (not do_skip) and (i == chunk_end - 1) and (h_chunk_in is not None):
-                        cache_dev = "cpu" if low_vram_cache else device
+                        cache_dev = "cpu" if (low_vram_cache or h_chunk_in.numel() > 25_000_000) else device
                         state["in_rms"] = float(h_chunk_in.float().pow(2).mean().sqrt().clamp_min(1e-6))
                         state["h_in_prev"] = h_chunk_in.to(device=cache_dev, dtype=torch.bfloat16)
                         state["dh_prev"] = (h.detach() - h_chunk_in).to(device=cache_dev, dtype=torch.bfloat16)
