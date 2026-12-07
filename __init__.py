@@ -389,15 +389,18 @@ class MiniMaxH3NeDOChunkSkip:
             return branch_states[key]
 
         def wrapper(executor, *args, **kwargs):
-            # args: (self_dm, x, timestep, context, transformer_options, ...)
-            dm = args[0] if args else None
+            # WrapperExecutor.new_class_executor(self._forward, self, ...) passes:
+            #   executor.class_obj == self (MiniMaxH3Model), args == (x, timestep, context, transformer_options, ...)
+            dm = getattr(executor, "class_obj", None)
+            if dm is None and args and isinstance(args[0], mm_model.MiniMaxH3Model):
+                dm = args[0]
             if not isinstance(dm, mm_model.MiniMaxH3Model):
                 return executor(*args, **kwargs)
 
-            t_opts = args[4] if len(args) > 4 else kwargs.get("transformer_options", {})
+            t_opts = args[3] if len(args) > 3 and isinstance(args[3], dict) else kwargs.get("transformer_options", {})
             state = _get_branch_state(t_opts)
 
-            timestep = args[2] if len(args) > 2 else kwargs.get("timestep")
+            timestep = args[1] if len(args) > 1 else kwargs.get("timestep")
             sigma_cur = float(timestep.flatten()[0].item() / 1000.0) if timestep is not None else 0.0
 
             # Auto-detect start of a new generation when sigma jumps back up on this CFG branch
