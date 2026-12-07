@@ -36,6 +36,21 @@ One drop-in ComfyUI node automatically detects **MiniMax-H3 Video** (`MiniMaxH3M
 | **`nedo_s1_plus` (`H3ImageChunkNeDO`)** | Steps `1, 2, 3, 4, 5` | **`33.02s`** | **`1.67×`** | `[9.15, 4.76, 4.45, 4.75, 4.79, 4.78]` | `18.22 dB`* | **Clean 16 MP, zero camo** (*minor Step-1 framing/seed shift only) |
 | *Zero-Train Copy (Deprecated for Image)* | Steps `2, 3, 4, 5` | `36.05s` | `1.53×` | `[9.27, 9.11, 4.36, 4.36, 4.36, 4.36]` | `25.58 dB` | **FAIL** — leaves `32×32 px` mottled camo in smooth bokeh/skin |
 
+### Controlled Apples-to-Apples Ablation (`768×768×56`, NVFP4, 4-Step Turbo, Dense Attn, Fixed Seed & Prompt)
+
+Holding seed, prompt, resolution, quantization, sampler, and attention 100% constant across **identical skip schedules**:
+
+| Config | Skipped Blocks | Wall Time | Video PSNR | Video Cos | **Audio Cos** |
+|---|---:|---:|---:|---:|---:|
+| **`Baseline_50blk`** | `0/50` | `24.00s` (`1.00×`) | `99.90 dB` | `1.0000` | `1.0000` |
+| `ZeroCopy_26blk_s23` | `26/50` (`s2,3`) | `18.01s` (`1.33×`) | `23.92 dB` | `0.9750` | `0.6109` |
+| `Taylor1_26blk_s23` | `26/50` (`s2,3`) | `18.39s` (`1.31×`) | `23.70 dB` | `0.9746` | `0.6842` |
+| **`CNN_v2_26blk_s23` *(same `s23`!)*** | `26/50` (`s2,3`) | `19.25s` (`1.25×`) | **`26.78 dB` (`+2.86 dB`)** | **`0.9836`** | **`0.8602` (`+0.25`)** |
+| `ZeroCopy_26blk_s123` *(same `s123`!)* | `26/50` (`s1,2,3`) | `16.22s` (`1.48×`) | `15.26 dB` *(collapsed)* | `0.8722` | `0.5576` |
+| **`CNN_v2_26blk_s123` *(same `s123`!)*** | `26/50` (`s1,2,3`) | `16.93s` (`1.42×`) | **`22.42 dB` (`+7.16 dB`)** | **`0.9587`** | **`0.7404` (`+0.18`)** |
+
+---
+
 ### Full End-to-End Stack (Prompt → Decoded Output)
 
 Stacking all 3 orthogonal stages (**Plato's Key CLIP** + **`Sol-Attn`** + **`ComfyUI-MiniMaxH3-NeDO`**):
@@ -43,7 +58,7 @@ Stacking all 3 orthogonal stages (**Plato's Key CLIP** + **`Sol-Attn`** + **`Com
 | Stage | Component | What It Accelerates | Speed Impact |
 |---|---|---|---|
 | **1. Text Encoding (`CLIP`)** | [ComfyUI-H3-Text-Encoders](https://github.com/alisson-anjos/ComfyUI-H3-Text-Encoders) (`Qwen 3.5 9B` `pk_lora`) | Replaces `Qwen3-VL-32B` (`14.6–27 GB`) | `~20s → 0.50s` warm (`cos = 0.956–0.968`, token-0 sink `1.0000`) |
-| **2. Active DiT Blocks (`0, 1, 28..49`)** | `ComfyUI-sol-attn` + `FusedMod` *(Video only)* | Sparse attention in remaining 24 blocks | `~1.20×–1.35×` orthogonal speedup |
+| **2. Active DiT Blocks (`0, 1, 28..49`)** | `ComfyUI-sol-attn` + `FusedMod` *(optional, lossy)* or **SageAttention** *(optional dense FP8/FP4, minor seed shift — not default)* | Attention in remaining 24 blocks | `~1.20×–1.50×` orthogonal speedup |
 | **3. Early DiT Chunk (`Blocks 2..27`)** | **`ComfyUI-MiniMaxH3-NeDO`** *(Video & Image)* | Skips 26 blocks (52%) + ~10 GB/step PCIe prefetch | **`1.48×–2.01×`** standalone / **`1.84×–2.06×`** stacked |
 | **4. Image Sampling / VAE *(Optional)*** | **`SamplerLCM (s_noise=0.9)`** + `Steppe-H3-to-Flux.2` (FLUX.2 VAE) | Softens plain-`euler` crunchy skin (free!) & removes native VAE grid/seam artifacts | `0s` overhead (`SamplerLCM 0.9`); `Steppe` improves patch FID `2.44 → 1.53` |
 
